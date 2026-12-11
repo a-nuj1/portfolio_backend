@@ -39,9 +39,15 @@ contactRouter.post("/", limiter, async (req, res, next) => {
     await Contact.create({ ...data, ip: req.ip });
 
     // The message is already saved; an email failure must never lose the lead or fail the visitor.
+    // Awaited (not fire-and-forget): serverless hosts like Vercel freeze the function once the response is sent,
+    // which would silently drop an email that was still sending.
     const mail = mailConfigFromEnv();
     if (mail) {
-      sendContactEmail(mail, data).catch((err: unknown) => console.error("Contact email failed:", err));
+      try {
+        await sendContactEmail(mail, data);
+      } catch (err) {
+        console.error("Contact email failed:", err);
+      }
     } else {
       console.warn("SMTP_USER / SMTP_APP_PASSWORD not set: contact email skipped");
     }
